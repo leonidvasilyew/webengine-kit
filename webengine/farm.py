@@ -137,8 +137,12 @@ def _kill_stale_profile_chrome(profile: str) -> None:
         ps = ("Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
               f"Where-Object {{ $_.CommandLine -like \"*user-data-dir=*{needle}*\" }} | "
               "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+        # CREATE_NO_WINDOW обязателен: демон живёт без консоли (pythonw), поэтому запуск
+        # консольного powershell.exe заставил бы Windows создать НОВОЕ окно — оно мигало бы
+        # при каждом старте фермы. Именно эту вспышку видно как «на секунду появилась консоль».
         subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                       capture_output=True, timeout=15)
+                       capture_output=True, timeout=15,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
     except Exception:  # noqa: BLE001
         pass
 
@@ -155,7 +159,8 @@ def _kill_browser_tree(browser) -> None:
         import subprocess
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(int(pid)), "/T", "/F"],
-                           capture_output=True, timeout=15)
+                           capture_output=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
         else:
             os.kill(int(pid), 9)
     except Exception:  # noqa: BLE001
@@ -270,10 +275,12 @@ DEFAULT_ARGS = [
     # после подключения — размер экрана виден только оттуда, из страницы.
     f"--window-size={(WINDOW_SIZE if WINDOW_SIZE != (0, 0) else WINDOW_MAX)[0]},"
     f"{(WINDOW_SIZE if WINDOW_SIZE != (0, 0) else WINDOW_MAX)[1]}",
-    # Стартуем окно ЗА КРАЕМ экрана, если работать оно должно спрятанным: иначе при запуске
-    # успевает мигнуть настоящее окно, и только потом мы его сворачиваем. Сразу после
-    # подключения ферма задаёт ему нормальные размеры и сворачивает в панель задач.
-    *(["--window-position=-32000,-32000"] if WINDOW_MODE in ("minimized", "hidden") else []),
+    # Окно открывается как обычно, на экране: та же позиция, в которую оно потом и
+    # развернётся по клику на иконку в панели задач. Сразу после подключения ферма его
+    # сворачивает. Да, при запуске окно на секунду видно — это осознанный размен: способы
+    # спрятать его раньше (старт за краем экрана и последующая парковка через Win32)
+    # работали, но добавляли слой хитростей ради экономии полусекунды один раз за сеанс.
+    *(["--window-position=-32000,-32000"] if WINDOW_MODE == "hidden" else ["--window-position=40,40"]),
     *_proxy_args(),
     # Фоновые вкладки/окна Chrome троттлит (таймеры/рендер) — ленивый контент недогружается;
     # для фермы (активна одна вкладка, остальные грузятся в фоне) это критично.
