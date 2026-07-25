@@ -1,0 +1,32 @@
+{
+  "domain": "ru.wikipedia.org",
+  "name": "Википедия (ru)",
+  "kind": "reference",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "requests",
+    "wait_css": null,
+    "scroll": false,
+    "needs_browser": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://ru.wikipedia.org/w/index.php?search={q}",
+    "article": "https://ru.wikipedia.org/wiki/{slug}"
+  },
+  "flows": {
+    "search": [
+      {"type": "input[name=search]", "value": "{q}"},
+      {"press": "Enter"},
+      {"wait_css": "#mw-content-text"}
+    ]
+  },
+  "profile": {
+    "assortment": "энциклопедия: статьи, никакой торговли — годится как безопасный полигон",
+    "search_smart": "поиск терпимый к опечаткам, точное название статьи ведёт прямо на неё",
+    "log": [
+      "образец из поставки: сайт отдаётся обычным requests за доли секунды, браузер не нужен"
+    ]
+  },
+  "notes": "ОБРАЗЕЦ базы источников. Показывает минимум: чем фетчить (requests — тут нет ни JS-рендера, ни антибота), шаблоны ссылок с подстановкой {q}, и рецепт flows.search — как ферма входит в поиск сайта по ТЕКСТУ, а не по угаданному URL. Свою базу правь в WEBENGINE_HOME/sources (эта папка внутри пакета обновляется вместе с китом)."
+}

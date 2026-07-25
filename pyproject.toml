@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webengine-kit"
+version = "0.1.0"
+description = "Тёплый браузер и лестница фетча для агента: JS-сайты, антибот, логины, интерактив и скриншоты — там, где обычный фетч возвращает пустоту"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["claude", "agent", "browser", "nodriver", "scraping", "automation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Environment :: Console",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+]
+
+# Дефолт лёгкий и намеренно короткий: один браузерный движок и один HTTP-клиент.
+# Замеры на 730+ фетчах показали, что nodriver закрывает всё, ради чего раньше держали
+# selenium и undetected-chromedriver, — их в ките нет вовсе.
+dependencies = [
+    "nodriver==0.50.3",       # пин: 0.50.x на новых Python несёт latin-1 в cdp/*.py, кит лечит это сам
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+# TLS-отпечаток Chrome без запуска браузера. Нужен там, где сайт режет голый requests, но
+# JS для контента не требуется. Лестница подхватит ступень, если пакет стоит.
+curl = ["curl-cffi>=0.6"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+webengine = "webengine.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/leonidvasilyew/webengine-kit"
+
+[tool.setuptools.packages.find]
+include = ["webengine*"]
+
+[tool.setuptools.package-data]
+"webengine.sources" = ["*.json"]
+"webengine.parser_factory" = ["*.txt", "baselines/*", "fixtures/**/*"]

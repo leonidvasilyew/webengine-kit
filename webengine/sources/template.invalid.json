@@ -1,0 +1,54 @@
+{
+  "domain": "template.invalid",
+  "name": "Шаблон источника",
+  "kind": "store",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "wait_css": ".product-card",
+    "scroll": true,
+    "needs_browser": true,
+    "tabs": 3,
+    "captcha": ["are you a robot", "проверка браузера"]
+  },
+  "parsers": {
+    "detail": "template_invalid",
+    "listing": "template_invalid"
+  },
+  "urls": {
+    "search": "https://template.invalid/search?q={q}",
+    "catalog": "https://template.invalid/c/{category}",
+    "filters": {
+      "price_min": "price_from={v}",
+      "price_max": "price_to={v}",
+      "in_stock": "stock=1"
+    }
+  },
+  "flows": {
+    "search": [
+      {"click": "button[data-test=search-open]"},
+      {"type": "input[name=q]", "value": "{q}"},
+      {"press": "Enter"},
+      {"wait_css": ".product-card"}
+    ],
+    "listing": [
+      {"wait_css": ".product-card"},
+      {"scroll": true}
+    ]
+  },
+  "filters_click": {
+    "only_in_stock": [
+      {"click_text": "В наличии"},
+      {"wait_css": ".product-card"}
+    ]
+  },
+  "categories": {},
+  "profile": {
+    "assortment": "чем сайт реально богат, а чего у него мало",
+    "category_tree": "насколько глубокая сетка категорий",
+    "search_smart": "терпит ли поиск опечатки и синонимы",
+    "search_vs_catalog": "где выдача полнее: текстовый поиск или каталог с фильтрами",
+    "log": ["ГГГГ-ММ-ДД: заметка прогона — что сработало, а что нет"]
+  },
+  "notes": "ШАБЛОН (домен .invalid зарезервирован RFC 2606 — он НИКОГДА не совпадёт с настоящим сайтом, поэтому шаблон не может случайно применить свои настройки к чужому домену). Скопируй в WEBENGINE_HOME/sources/<домен>.json и правь. Заполняется постепенно и агентом тоже — это лабораторный журнал по сайту, а не статичный конфиг. Ключевое: fetch.strategy пинит способ (иначе решает статистика), flows.search экономит агенту ходы при входе в поиск, urls.filters хранит КОДИРОВКУ фильтров (её выясняют один раз через `farm record-filter`), profile.log копит уроки для будущих прогонов."
+}

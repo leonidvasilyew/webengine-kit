@@ -1,0 +1,31 @@
+# окружения и сборка
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# состояние кита, если кто-то поставил WEBENGINE_HOME внутрь репозитория
+.webengine/
+profiles/
+debug/
+fetcher_memory.json
+_farm.lock
+_genwork/
+
+# СЕКРЕТЫ И СЕССИИ — никогда не коммитить: куки это доступ к аккаунтам
+_cookies/
+*.cookies.json
+.env
+
+# рабочий мусор
+*.snapshot.html
+probe_*.html
+scratchpad/
+.old/
+.idea/
+.vscode/
+Thumbs.db
