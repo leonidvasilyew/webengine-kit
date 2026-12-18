@@ -1,0 +1,15 @@
+{
+  "domain": "github.com",
+  "name": "GitHub",
+  "kind": "reference",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://github.com/search?type=repositories&q={q}"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "domain": "duckduckgo.com",
+  "name": "DuckDuckGo",
+  "kind": "search_engine",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://duckduckgo.com/?q={q}"
+  }
+}

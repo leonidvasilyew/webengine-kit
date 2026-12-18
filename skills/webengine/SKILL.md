@@ -55,7 +55,7 @@ webengine farm window show|minimized|hidden          показать/убрат
 webengine farm close <домен> [--full]                схлопнуть вкладки домена
 webengine farm domains | ping                        что открыто / жива ли ферма
 webengine farm serve [--headless] [--port N] [--prewarm a,b]   поднять вручную (обычно не нужно)
-webengine farm stop [--if-autostarted]               выключить браузер
+webengine farm prewarm example.com          заранее открыть домен
 
 # сессии и доступ
 webengine farm login <домен> [--url U]     ручной вход, куки → в общий пул
@@ -67,7 +67,7 @@ webengine cookies prune [домен] | clear --yes
 
 # база знаний о сайтах
 webengine sources list | show <домен> | validate
-webengine sources url <домен> --query "…" | --category C --filter price_min=1000
+webengine sources url <домен> --q "…"
 webengine farm record-filter <домен> --category C --group G --value V   выяснить кодировку фильтра
 webengine farm apply-filter <домен> --category C --filters '{"группа":"значение"}'
 
@@ -97,3 +97,7 @@ webengine img <url|файл>   картинка → PNG, чтобы её мож�
 robots.txt, держи разумный темп, не пытайся обойти защиту в лоб: правильная эскалация —
 дешёвый фетч → браузер → живой человек (`unblock`). Куки из пула равны паролям: не печатай
 их значения, не копируй в файлы проекта и переписку.
+
+## Быстрая проверка
+
+Выполни `webengine doctor`, затем `webengine farm visit example.com https://example.com/`. Если команды нет в PATH, при стандартной установке в PowerShell используй `& "$HOME\webengine-kit\.venv\Scripts\webengine.exe" doctor`. Для проверки результата нужны заголовок Example Domain и ссылка Learn more. Оставь общую ферму включённой. Для разбора выдачи с готовым парсером есть `webengine farm scrape yandex.ru "https://yandex.ru/search/?text=python"`.

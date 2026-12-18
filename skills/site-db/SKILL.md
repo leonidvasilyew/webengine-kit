@@ -12,8 +12,8 @@ description: База знаний о сайтах — чем фетчить д�
 ```
 webengine sources list                     какие сайты уже в базе
 webengine sources show <домен>             всё, что знаем: фетч, flows, фильтры, заметки
-webengine sources url <домен> --query "…"  собрать ссылку поиска
-webengine sources url <домен> --category c --filter price_min=1000
+webengine sources url <домен> --q "…"  собрать ссылку поиска
+webengine sources url <домен> --kind catalog --filter price_min=1000
 webengine sources validate                 не сломан ли JSON после правок
 ```
 
@@ -51,7 +51,13 @@ webengine farm record-filter <домен> --category phones --group price --valu
 
 ## Где файлы
 
-Твоя база — в пользовательской папке (`webengine where` покажет путь), она переживает
-обновление пакета. В самом пакете лежат только образцы: `example.com.json` (шаблон со всеми
-полями) и `ru.wikipedia.org.json` (реальный сайт, которому хватает `requests`). Свой файл с
-тем же именем всегда перекрывает образец.
+`webengine where` показывает путь пользовательской базы. Пользовательские настройки перекрывают одноимённые настройки пакета. Образец лежит в template.invalid.json. Для Google, Яндекса, DuckDuckGo, Bing, GitHub и Stack Overflow заданы шаблоны urls.search. Русская Википедия показывает пример flows.search. Сценарий имеет приоритет перед ссылкой.
+
+```powershell
+webengine sources show google.com
+webengine sources url google.com --q "C++ и Python"
+webengine sources validate
+webengine farm search google.com "C++ и Python"
+```
+
+Проверь кодировку запроса и содержимое выдачи. Шаблон ссылки сам по себе не добавляет парсер.

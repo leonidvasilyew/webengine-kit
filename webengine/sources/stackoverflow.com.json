@@ -1,0 +1,15 @@
+{
+  "domain": "stackoverflow.com",
+  "name": "Stack Overflow",
+  "kind": "reference",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://stackoverflow.com/search?q={q}"
+  }
+}

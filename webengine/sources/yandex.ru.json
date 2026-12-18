@@ -1,0 +1,23 @@
+{
+  "domain": "yandex.ru",
+  "name": "Яндекс",
+  "kind": "search_engine",
+  "region": "RU",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": true,
+    "captcha": [
+      "нам очень жаль, но запросы",
+      "подтвердите, что вы не робот",
+      "are you not a robot?"
+    ]
+  },
+  "parsers": {
+    "detail": "yandex_ru",
+    "listing": "yandex_ru"
+  },
+  "urls": {
+    "search": "https://yandex.ru/search/?text={q}"
+  }
+}
