@@ -35,11 +35,11 @@ webengine farm mscrape <url1> <url2> …      ПАЧКА страниц пара
 webengine farm msearch "<запрос>" --domains a.com,b.com       поиск сразу по нескольким
 webengine farm net <домен> [--offers]       JSON-ответы API самого сайта (для SPA)
 webengine farm snapshot <домен> [--full-page]                 PNG-скриншот
-webengine farm window show|hidden           показать/спрятать окно браузера
+webengine farm window show|minimized|hidden           показать/спрятать окно браузера
 webengine farm unblock <домен>              капча/блок → позвать человека (навык cookies)
 webengine farm close <домен> [--full]       схлопнуть вкладки домена
 webengine farm domains | ping               что открыто / жива ли ферма
-webengine farm stop [--if-autostarted]      выключить браузер
+webengine farm prewarm example.com          заранее открыть домен
 ```
 
 ## Навигация — по ТЕКСТУ, а не по скриншотам
@@ -134,15 +134,15 @@ webengine farm net <домен> --filter graphql --save-dir D    сырые те
 - `{"ok": false, "error": "parse: …"}` — нет парсера или уехала вёрстка → навык **make-parser**.
 - Пустой или подозрительный результат не выдавай молча — назови причину.
 
-## Когда закончил
+## Поиск и завершение работы
 
-Ферма живёт до явной остановки (простаивающие вкладки схлопываются сама через 15 минут).
-Если задача разовая и браузер больше не нужен:
-
+```powershell
+webengine farm search google.com "Python docs" --limit 10
+webengine farm search yandex.ru "Python docs" --limit 10
+webengine farm observe google.com
+webengine farm snapshot google.com
 ```
-webengine farm stop --if-autostarted
-```
 
-`--if-autostarted` — важная деталь: команда выключит ферму, только если её поднял инструмент.
-Ферму, которую человек запустил сам (у него могут быть открыты свои вкладки и логины), она не
-тронет. Без флага `stop` выключает безусловно — так делай только по прямой просьбе.
+Поиск сначала использует flows.search, затем urls.search. Проверь конечный адрес и заголовок. Страница проверки пользователя не считается выдачей. Если нужна помощь, покажи окно командой `webengine farm window show`. Не запускай несколько цепочек действий одновременно в основной вкладке одного домена. Пул может освобождать простаивающие вкладки. При потере вкладки повтори visit, затем observe и выбери новый ref.
+
+Оставь общую ферму работающей. Другие сессии могут пользоваться тем же браузером. Для больших сценариев в PowerShell используй `webengine farm do example.com --steps-file steps.json`. Сохрани массив шагов в UTF-8 без BOM.

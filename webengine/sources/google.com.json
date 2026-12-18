@@ -1,0 +1,15 @@
+{
+  "domain": "google.com",
+  "name": "Google",
+  "kind": "search_engine",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://www.google.com/search?q={q}"
+  }
+}

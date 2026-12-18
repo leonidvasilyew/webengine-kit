@@ -44,7 +44,7 @@ def main(argv=None) -> int:
     s_url = sub.add_parser("url", help="собрать ссылку из шаблона")
     s_url.add_argument("domain")
     s_url.add_argument("--kind", default="search", help="search|catalog|product|... (по умолч. search)")
-    s_url.add_argument("--q", help="строка запроса ({q})")
+    s_url.add_argument("--q", "--query", help="строка запроса ({q})")
     s_url.add_argument("--param", action="append", metavar="name=value",
                        help="подстановка {name} (можно несколько)")
     s_url.add_argument("--filter", action="append", metavar="name=value",

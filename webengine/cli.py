@@ -68,7 +68,8 @@ def _doctor() -> int:
 
     chrome = shutil.which("chrome") or shutil.which("google-chrome")
     if not chrome:
-        for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        for p in (os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "Application", "chrome.exe"),
+                  r"C:\Program Files\Google\Chrome\Application\chrome.exe",
                   r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
                   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                   "/usr/bin/google-chrome"):
@@ -86,7 +87,7 @@ def _doctor() -> int:
         res = send({"op": "ping"}, port=DEFAULT_PORT, timeout=2)
         print(f"ферма            : жива, открытых доменов {len(res.get('domains') or [])}")
     except Exception:  # noqa: BLE001
-        print("ферма            : не поднята (`webengine farm serve` — отдельным окном)")
+        print("ферма            : пока не запущена. Первая команда visit запустит её автоматически")
 
     from .fetcher import paths
     print(f"состояние        : {paths.home()}")

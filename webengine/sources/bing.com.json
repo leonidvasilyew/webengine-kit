@@ -1,0 +1,15 @@
+{
+  "domain": "bing.com",
+  "name": "Bing",
+  "kind": "search_engine",
+  "region": "WORLD",
+  "fetch": {
+    "strategy": "farm",
+    "needs_browser": true,
+    "scroll": false
+  },
+  "parsers": {},
+  "urls": {
+    "search": "https://www.bing.com/search?q={q}"
+  }
+}

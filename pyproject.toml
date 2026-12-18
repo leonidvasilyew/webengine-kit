@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "webengine-kit"
-version = "0.1.1"
+version = "0.2.0"
 description = "Тёплый браузер и лестница фетча для агента: JS-сайты, антибот, логины, интерактив и скриншоты — там, где обычный фетч возвращает пустоту"
 readme = "README.md"
 requires-python = ">=3.10"

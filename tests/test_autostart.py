@@ -3,24 +3,27 @@
 Браузер здесь не запускаем: проверяем РЕШЕНИЯ (поднимать ли, ждать ли, гасить ли) —
 подменяя проверку живости и сам запуск заглушками.
 
-Запуск: python tests/test_autostart.py   ИЛИ   python -m pytest tests/test_autostart.py -q
+Запуск: python -m pytest tests/test_autostart.py -q
 """
 
 import json
 import os
 import sys
-import tempfile
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-_TMP = tempfile.mkdtemp(prefix="webengine-test-")
-os.environ["WEBENGINE_HOME"] = _TMP
+@pytest.fixture(autouse=True)
+def isolated_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("WEBENGINE_HOME", str(tmp_path))
+    monkeypatch.setenv("WEBENGINE_FETCHER_PROFILES", str(tmp_path))
+
 
 from webengine import farm  # noqa: E402
 
 
-def _patch(alive_seq, spawned):
+def _patch(monkeypatch, alive_seq, spawned):
     """alive_seq — что отвечает ping по очереди; spawned — куда пишем факт запуска."""
     calls = {"n": 0}
 
@@ -30,29 +33,30 @@ def _patch(alive_seq, spawned):
         return alive_seq[i]
 
     class FakePopen:
+        pid = 12345
         def __init__(self, cmd, **kw):
             spawned.append((cmd, kw))
 
-    farm.is_alive = fake_alive
+    monkeypatch.setattr(farm, "is_alive", fake_alive)
     import subprocess
-    subprocess.Popen = FakePopen
+    monkeypatch.setattr(subprocess, "Popen", FakePopen)
     return calls
 
 
-def test_alive_farm_is_not_touched():
+def test_alive_farm_is_not_touched(monkeypatch):
     """Живую ферму трогать нельзя — ни поднимать вторую, ни ждать."""
     spawned = []
-    _patch([True], spawned)
+    _patch(monkeypatch, [True], spawned)
     res = farm.ensure_running(farm.DEFAULT_PORT)
     assert res == {"ok": True, "started": False, "port": farm.DEFAULT_PORT}
     assert spawned == [], "второй демон запускать нельзя"
 
 
-def test_dead_farm_is_started_detached():
+def test_dead_farm_is_started_detached(monkeypatch):
     """Мёртвая — поднимается сама, ОТВЯЗАННО от вызвавшего процесса: короткий вызов агента
     не должен утащить демон за собой в могилу."""
     spawned = []
-    _patch([False, True], spawned)      # сперва мертва, после запуска — жива
+    _patch(monkeypatch, [False, True], spawned)      # сперва мертва, после запуска — жива
     res = farm.ensure_running(farm.DEFAULT_PORT, wait_s=5)
     assert res["ok"] is True and res["started"] is True
     assert len(spawned) == 1
@@ -62,11 +66,11 @@ def test_dead_farm_is_started_detached():
     assert detached, "демон обязан быть отвязан от родителя"
 
 
-def test_autostart_can_be_disabled():
+def test_autostart_can_be_disabled(monkeypatch):
     """На сервере окно показать негде — автоподъём выключается, и это НЕ молчаливый провал:
     наружу уходит подсказка, что делать."""
     spawned = []
-    _patch([False], spawned)
+    _patch(monkeypatch, [False], spawned)
     res = farm.ensure_running(farm.DEFAULT_PORT, autostart=False)
     assert res["ok"] is False and spawned == []
     assert "farm serve" in res["hint"]
@@ -89,36 +93,10 @@ def test_old_lock_format_still_readable():
     assert farm._read_lock().get("autostarted") is None, "про хозяина ничего не известно"
 
 
-def test_manual_farm_is_not_stopped_automatically():
+def test_manual_farm_is_not_stopped_automatically(capsys):
     """Ферму, поднятую человеком, инструмент не гасит — даже если попросили «останови, если
     поднимал сам»."""
     farm._write_lock(8787, autostarted=False)
     rc = farm.main(["stop", "--if-autostarted"])
     assert rc == 0
-    assert json.loads(_last_stdout())["stopped"] is False
-
-
-_OUT: list = []
-
-
-def _last_stdout() -> str:
-    return _OUT[-1]
-
-
-if __name__ == "__main__":
-    import io
-    import contextlib
-
-    test_alive_farm_is_not_touched()
-    test_dead_farm_is_started_detached()
-    test_autostart_can_be_disabled()
-    test_lock_records_who_started_the_farm()
-    test_old_lock_format_still_readable()
-
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        farm._write_lock(8787, autostarted=False)
-        rc = farm.main(["stop", "--if-autostarted"])
-    assert rc == 0 and json.loads(buf.getvalue().strip())["stopped"] is False
-
-    print("OK: автоподъём — живую не трогаем, мёртвую поднимаем отвязанно, чужую не гасим.")
+    assert json.loads(capsys.readouterr().out)["stopped"] is False
