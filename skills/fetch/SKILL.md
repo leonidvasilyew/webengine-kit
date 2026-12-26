@@ -5,6 +5,9 @@ description: Достать страницу по URL самым дешёвым 
 
 # fetch — лестница способов
 
+В Windows используй установленный Kit сразу. Если webengine нет в PATH, определи папку Kit на два уровня выше реальной папки навыка (у junction смотри Target). В PowerShell задай $kit этим путём и выполни `$env:Path = "$kit\.venv\Scripts;$env:Path"`. Проверь `webengine doctor`. Для браузерных задач используй `webengine farm visit`, демон запускается сам.
+
+
 ```
 webengine fetch <url> [<url2> …]        достать (несколько URL идут параллельно)
 webengine fetch <url> --out page.html   сохранить HTML в файл

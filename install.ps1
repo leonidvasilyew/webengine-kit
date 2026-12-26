@@ -1,6 +1,7 @@
 param(
     [string]$ClaudeHome = (Join-Path $HOME ".claude"),
     [string]$CodexHome = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }),
+    [switch]$TestBrowser,
     [switch]$SkipSkills
 )
 
@@ -34,4 +35,9 @@ if (-not $SkipSkills) {
         }
     }
 }
-Write-Host "Ready. Run .\.venv\Scripts\webengine.exe farm visit example.com https://example.com/"
+$cli = Join-Path $scripts "webengine.exe"
+if ($TestBrowser) {
+    & $cli farm visit example.com https://example.com/
+    if ($LASTEXITCODE) { throw "Browser check failed." }
+}
+Write-Host "Ready. Run from any directory: & '$cli' farm visit example.com https://example.com/"

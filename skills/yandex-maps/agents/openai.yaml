@@ -1,0 +1,4 @@
+interface:
+  display_name: "Яндекс Карты"
+  short_description: "Маршруты и проверка мест по пути в Яндекс Картах"
+  default_prompt: "Используй $yandex-maps, чтобы построить маршрут и проверить места по пути."

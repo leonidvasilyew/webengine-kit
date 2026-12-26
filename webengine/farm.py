@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import subprocess
 import json
 import os
 import socket
@@ -151,6 +152,9 @@ def _kill_stale_profile_chrome(profile: Optional[str] = None) -> None:
 
 def _browser_pid(browser):
     """PID процесса-родителя Chrome, как его знает nodriver (None, если не отдал)."""
+    # Kit запускает Chrome отдельно и подключает nodriver по порту.
+    if _CHROME_PROC is not None:
+        return _CHROME_PROC.pid
     return getattr(browser, "_process_pid", None) or getattr(
         getattr(browser, "_process", None), "pid", None)
 
@@ -217,11 +221,8 @@ IDLE_REAP_INTERVAL = 60.0
 # сидинге откатил свежий вход). Пишем на диск только когда набор кук изменился. 0 — выключить.
 COOKIE_FLUSH_SEC = float(os.environ.get("WEBENGINE_FARM_COOKIE_FLUSH_SEC", "60"))
 
-# Гасить демон, когда ЧЕЛОВЕК закрыл окно браузера (env WEBENGINE_FARM_EXIT_ON_BROWSER_CLOSE).
-# По умолчанию 0 — и это важно: ферма ПЕРЕЖИВАЕТ крэш Chrome и поднимает его заново на
-# следующем визите (см. _revive_browser), а с флагом=1 крэш означал бы смерть демона.
-# Включается только для ручного режима (webengine farm serve без консоли), где закрытое окно = «выключил».
-EXIT_ON_BROWSER_CLOSE = (os.environ.get("WEBENGINE_FARM_EXIT_ON_BROWSER_CLOSE", "0").strip().lower()
+# В Windows завершение видимого Chrome по умолчанию освобождает порт фермы.
+EXIT_ON_BROWSER_CLOSE = (os.environ.get("WEBENGINE_FARM_EXIT_ON_BROWSER_CLOSE", "1" if os.name == "nt" else "0").strip().lower()
                          not in ("0", "", "false", "no"))
 BROWSER_WATCH_SEC = float(os.environ.get("WEBENGINE_FARM_BROWSER_WATCH_SEC", "5"))
 # Уводить ли простаивающую ОСНОВНУЮ вкладку обратно на главную домена — разгружает память от
@@ -310,7 +311,7 @@ def _proxy_args() -> list:
     return [f"--proxy-server={FARM_PROXY}", f"--proxy-bypass-list={PROXY_BYPASS}"]
 
 
-WINDOW_MODE = (os.environ.get("WEBENGINE_FARM_WINDOW") or "minimized").strip().lower()
+WINDOW_MODE = (os.environ.get("WEBENGINE_FARM_WINDOW") or "normal").strip().lower()
 
 
 def _parse_size(spec: str, default: tuple) -> tuple:
@@ -379,7 +380,6 @@ def _window_args() -> list:
 
 
 DEFAULT_ARGS = [
-    *_window_args(),
     *_proxy_args(),
     # Фоновые вкладки/окна Chrome троттлит (таймеры/рендер) — ленивый контент недогружается;
     # для фермы (активна одна вкладка, остальные грузятся в фоне) это критично.
@@ -842,16 +842,26 @@ class Farm:
                 return False
         return True
 
-    async def _revive_browser(self) -> None:
+    async def _revive_browser(self, gen=None) -> None:
         # Реанимация СЕРИАЛИЗОВАНА: при крэше браузера под параллельной пачкой (mscrape)
         # смерть замечают сразу НЕСКОЛЬКО визитов — без лока каждый запускал СВОЙ nodriver
         # на одном профиле (реальный инцидент 2026-07-18: два лишних окна Chrome, одно —
         # осиротевший неуправляемый браузер). Кто дождался лока после чужой реанимации —
         # выходит по номеру поколения, не перезапуская браузер повторно.
-        gen = self._revive_gen
+        if gen is None:
+            gen = self._revive_gen
         async with self._revive_lock:
             if gen != self._revive_gen:
                 return                       # другой визит уже реанимировал — браузер свежий
+            # Дождаться завершения Chrome при закрытии пользователем.
+            if EXIT_ON_BROWSER_CLOSE and not self.headless and _browser_pid(self.browser):
+                if _CHROME_PROC is not None:
+                    try:
+                        await asyncio.to_thread(_CHROME_PROC.wait, timeout=1.0)
+                    except subprocess.TimeoutExpired:
+                        pass
+                if not _pid_alive(_browser_pid(self.browser)):
+                    raise RuntimeError("Chrome закрыт, ферма завершает работу")
             # Кулдаун после ПРОВАЛА (31.10.2026): без него каждый из очереди визитов, дождавшись
             # лока, запускал nodriver заново — а запуск на занятом профиле открывает ещё одну
             # «Новую вкладку» в живом Chrome и держит цикл демона по 13 с.
@@ -917,10 +927,11 @@ class Farm:
         приходят и живые люди, ей делятся."""
         await self._seed_cookies(domain)  # куки-джар (логин из uc/login) — ДО первого запроса
         first = f"https://{domain}/" if home_first else url
+        gen = self._revive_gen
         try:
             tab = await self._new_tab(first)
         except Exception:  # noqa: BLE001 — браузер убит снаружи → перезапуск и повтор
-            await self._revive_browser()
+            await self._revive_browser(gen)
             tab = await self._new_tab(first)
         # Эмуляция «активной» — СРАЗУ: вкладка создана без фокуса окна (_new_tab) и до этого
         # вызова видна странице как hidden; так и главная при home_first грузится «активной».
@@ -938,17 +949,19 @@ class Farm:
         план И окно в фокус» — окно фермы выпрыгивало поверх окна, где работает человек
         (владелец 04.11.2026). `focus=False` (при background=False): вкладка становится текущей
         в СВОЁМ окне — рендер как у видимой, эмуляция фокуса (_unthrottle) та же, — а окно
-        остаётся там, где было. Старый Chrome без поля focus — откат на прежний вызов."""
+        остаётся там, где было. Для старого nodriver используем фоновую вкладку."""
         from nodriver import cdp
+        browser = self.browser
         try:
-            target_id = await self.browser.send(cdp.target.create_target(
-                url, enable_begin_frame_control=True, background=False, focus=False))
-        except Exception as e:  # noqa: BLE001 — мёртвый браузер упадёт и в откате → реанимация в _open_tab
-            print(f"[farm] createTarget(focus=False) отвергнут ({repr(e)[:100]}) — "
-                  f"открываю как раньше, окно может выйти вперёд", flush=True)
-            return await self.browser.get(url, new_tab=True)
-        await self.browser.update_targets()
-        tab = next(t for t in self.browser.targets if t.target.target_id == target_id)
+            cmd = cdp.target.create_target(
+                url, enable_begin_frame_control=True, background=False, focus=False)
+        except TypeError as exc:
+            if "unexpected keyword argument 'focus'" not in str(exc):
+                raise
+            cmd = cdp.target.create_target(url, background=True)
+        target_id = await browser.send(cmd)
+        await browser.update_targets()
+        tab = next(t for t in browser.targets if t.target.target_id == target_id)
         await tab.attach()
         return tab
 
@@ -2403,11 +2416,12 @@ async def _hang_watch_loop(farm: "Farm", stop_evt: asyncio.Event) -> None:
         if farm._revive_lock.locked():
             strikes = 0
             continue
+        generation = getattr(farm, "_revive_gen", None)
         try:
             ok = await farm._probe(HANG_PROBE_SEC)
         except Exception:  # noqa: BLE001
             ok = False
-        strikes = 0 if ok else strikes + 1
+        strikes = 0 if ok or generation != getattr(farm, "_revive_gen", None) else strikes + 1
         if strikes:
             print(f"[farm] браузер не отвечает ({strikes}/{HANG_STRIKES})", flush=True)
         if strikes >= HANG_STRIKES:
@@ -2627,7 +2641,7 @@ async def _start_browser(profile: str, headless: bool, *, wait_s: float = 45.0):
 
     _exempt_localhost_from_proxy()      # иначе nodriver постучится в браузер через прокси
     port = _free_port()
-    cfg = Config(user_data_dir=profile, headless=headless, browser_args=list(DEFAULT_ARGS))
+    cfg = Config(user_data_dir=profile, headless=headless, browser_args=_window_args() + DEFAULT_ARGS)
     cmd = [cfg.browser_executable_path, *cfg(),
            "--remote-debugging-host=127.0.0.1", f"--remote-debugging-port={port}"]
 
@@ -2698,14 +2712,14 @@ async def _serve(host: str, port: int, headless: bool, prewarm: list) -> None:
     if COOKIE_FLUSH_SEC > 0:
         cookie_task = asyncio.create_task(_cookie_flush_loop(farm, stop_evt))
     watch_task = None
-    if EXIT_ON_BROWSER_CLOSE:
+    if EXIT_ON_BROWSER_CLOSE and not headless:
         watch_task = asyncio.create_task(_browser_watch_loop(farm, stop_evt))
     hang_task = asyncio.create_task(_hang_watch_loop(farm, stop_evt)) if HANG_CHECK_SEC > 0 else None
     server = await asyncio.start_server(
         lambda r, w: _handle(farm, stop_evt, r, w), host, port)
     print(f"[farm] serving on {host}:{port}; profile={profile}; headless={headless}; "
           f"idle_close={IDLE_CLOSE_SEC:.0f}s"
-          + ("; выход при закрытии окна браузера" if EXIT_ON_BROWSER_CLOSE else ""), flush=True)
+          + ("; выход при закрытии окна браузера" if EXIT_ON_BROWSER_CLOSE and not headless else ""), flush=True)
     async with server:
         await stop_evt.wait()   # держим сервер, пока не придёт op=stop
     if reaper_task is not None:
@@ -2724,10 +2738,10 @@ async def _serve(host: str, port: int, headless: bool, prewarm: list) -> None:
         pass
     print("[farm] stopping browser…", flush=True)
     try:
-        browser.stop()
+        farm.browser.stop()
     except Exception:  # noqa: BLE001
         pass
-    _kill_browser_tree(browser)   # добить дерево Chrome (рендереры), чтобы не копились зависшие
+    _kill_browser_tree(farm.browser)   # добить дерево Chrome (рендереры), чтобы не копились зависшие
     _stop_chrome_proc()
 
 
@@ -4088,7 +4102,7 @@ def main(argv=None) -> int:
         sp = sub.add_parser(op)
         sp.add_argument("--port", type=int, default=DEFAULT_PORT)
     wn = sub.add_parser("window", help="показать/спрятать окно браузера (по умолчанию оно "
-                                       "свёрнуто в панель задач)")
+                                       "видимо)")
     wn.add_argument("mode", choices=("show", "hidden", "minimized"), nargs="?", default="show")
     wn.add_argument("--port", type=int, default=DEFAULT_PORT)
     st = sub.add_parser("stop", help="остановить ферму и закрыть браузер — ТОЛЬКО по просьбе владельца (--force)")
